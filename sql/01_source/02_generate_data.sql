@@ -8,7 +8,8 @@
 --   2. Ustawia "ziarno" losowania, żeby za każdym razem wyszły te same dane
 --   3. Wypełnia tabele: kategorie, produkty, klienci, adresy, zamówienia,
 --      pozycje zamówień (lata 2024-2025, z sezonowością)
---   4. CELOWO psuje część danych ("brud"), żeby było co czyścić w staging
+--   4. CELOWO wprowadza problemy jakości danych (DQ = data quality),
+--      oznaczone w komentarzach "DQ:", żeby było co czyścić w staging
 --
 -- Wszystko w czystym SQL: generate_series() tworzy wiersze, random() losuje.
 -- Konstrukcja WITH ... AS MATERIALIZED (...) wymusza, żeby PostgreSQL
@@ -33,12 +34,12 @@ SELECT setseed(0.42);
 INSERT INTO source.categories (category_id, category_name, parent_category) VALUES
   ( 1, 'Smartfony',      'Elektronika'),
   ( 2, 'Laptopy',        'Elektronika'),
-  ( 3, 'Audio',          'elektronika'),          -- BRUD: mała litera
+  ( 3, 'Audio',          'elektronika'),          -- DQ: mała litera
   ( 4, 'Telewizory',     'Elektronika'),
   ( 5, 'Małe AGD',       'Dom i ogród'),
   ( 6, 'Meble',          'Dom i ogród'),
   ( 7, 'Odzież damska',  'Moda'),
-  ( 8, 'Odzież męska',   'Moda '),                -- BRUD: spacja na końcu
+  ( 8, 'Odzież męska',   'Moda '),                -- DQ: spacja na końcu
   ( 9, 'Obuwie',         'Moda'),
   (10, 'Sport',          'Sport i turystyka'),
   (11, 'Książki',        'Kultura i rozrywka'),
@@ -87,11 +88,11 @@ SELECT
   product_id,
   noun || ' ' || brand || ' ' || model,
   category_id,
-  CASE WHEN r_dirt < 0.03 THEN NULL                   -- BRUD: brak marki
-       WHEN r_dirt < 0.08 THEN upper(brand)           -- BRUD: marka WIELKIMI literami
+  CASE WHEN r_dirt < 0.03 THEN NULL                   -- DQ: brak marki
+       WHEN r_dirt < 0.08 THEN upper(brand)           -- DQ: marka WIELKIMI literami
        ELSE brand END,
   price,
-  CASE WHEN r_dirt > 0.985 THEN NULL                  -- BRUD: brak kosztu (3 produkty)
+  CASE WHEN r_dirt > 0.985 THEN NULL                  -- DQ: brak kosztu (3 produkty)
        ELSE round(price * (0.45 + r_cost * 0.30)::numeric, 2) END,
   created_at
 FROM p;
@@ -151,21 +152,21 @@ SELECT
   customer_id,
   first_name,
   last_name,
-  CASE WHEN r_email < 0.02 THEN NULL                      -- BRUD: brak e-maila
-       WHEN r_email < 0.06 THEN upper(email_base)         -- BRUD: WIELKIE litery
-       WHEN r_email < 0.10 THEN email_base                -- BRUD: Jan.Kowalski123@wp.pl
-       WHEN r_email < 0.11 THEN ' ' || lower(email_base)  -- BRUD: spacja na początku
+  CASE WHEN r_email < 0.02 THEN NULL                      -- DQ: brak e-maila
+       WHEN r_email < 0.06 THEN upper(email_base)         -- DQ: WIELKIE litery
+       WHEN r_email < 0.10 THEN email_base                -- DQ: Jan.Kowalski123@wp.pl
+       WHEN r_email < 0.11 THEN ' ' || lower(email_base)  -- DQ: spacja na początku
        ELSE lower(email_base) END,
-  CASE WHEN r_phone < 0.08 THEN NULL                      -- BRUD: brak telefonu
-       -- BRUD (celowy): różne formaty zapisu tego samego numeru
+  CASE WHEN r_phone < 0.08 THEN NULL                      -- DQ: brak telefonu
+       -- DQ (celowo): różne formaty zapisu tego samego numeru
        WHEN r_phone < 0.58 THEN substr(phone9,1,3) || ' ' || substr(phone9,4,3) || ' ' || substr(phone9,7,3)
        WHEN r_phone < 0.78 THEN '+48 ' || substr(phone9,1,3) || ' ' || substr(phone9,4,3) || ' ' || substr(phone9,7,3)
        WHEN r_phone < 0.93 THEN phone9
        ELSE substr(phone9,1,3) || '-' || substr(phone9,4,3) || '-' || substr(phone9,7,3) END,
-  CASE WHEN r_gender < 0.02 THEN NULL                     -- BRUD: brak płci
-       WHEN r_gender < 0.05 THEN lower(g)                 -- BRUD: 'k' / 'm'
+  CASE WHEN r_gender < 0.02 THEN NULL                     -- DQ: brak płci
+       WHEN r_gender < 0.05 THEN lower(g)                 -- DQ: 'k' / 'm'
        ELSE g END,
-  -- BRUD (celowy): data urodzenia jako tekst w różnych formatach
+  -- DQ (celowo): data urodzenia jako tekst w różnych formatach
   CASE WHEN r_bd < 0.70 THEN to_char(bd, 'YYYY-MM-DD')    -- 1985-03-17
        WHEN r_bd < 0.85 THEN to_char(bd, 'DD.MM.YYYY')    -- 17.03.1985
        WHEN r_bd < 0.95 THEN to_char(bd, 'DD/MM/YYYY')    -- 17/03/1985
@@ -256,19 +257,19 @@ SELECT
   a.address_id,
   a.customer_id,
   a.street,
-  CASE WHEN a.r_city < 0.04 THEN upper(cp.city)             -- BRUD: WARSZAWA
-       WHEN a.r_city < 0.08 THEN lower(cp.city)             -- BRUD: warszawa
-       WHEN a.r_city < 0.11 THEN '  ' || cp.city || ' '     -- BRUD: spacje
+  CASE WHEN a.r_city < 0.04 THEN upper(cp.city)             -- DQ: WARSZAWA
+       WHEN a.r_city < 0.08 THEN lower(cp.city)             -- DQ: warszawa
+       WHEN a.r_city < 0.11 THEN '  ' || cp.city || ' '     -- DQ: spacje
        ELSE cp.city END,
-  CASE WHEN a.r_postal < 0.03 THEN cp.postal_prefix || a.postal_suffix          -- BRUD: bez myślnika (00950)
+  CASE WHEN a.r_postal < 0.03 THEN cp.postal_prefix || a.postal_suffix          -- DQ: bez myślnika (00950)
        ELSE cp.postal_prefix || '-' || a.postal_suffix END,
-  CASE WHEN a.r_voiv < 0.01 THEN NULL                       -- BRUD: brak województwa
-       WHEN a.r_voiv < 0.05 THEN upper(cp.voivodeship)      -- BRUD: MAZOWIECKIE
-       WHEN a.r_voiv < 0.09 THEN initcap(cp.voivodeship)    -- BRUD: Mazowieckie
-       WHEN a.r_voiv < 0.11 THEN 'woj. ' || cp.voivodeship  -- BRUD: woj. mazowieckie
-       WHEN a.r_voiv < 0.13 THEN cp.voivodeship || ' '      -- BRUD: spacja na końcu
+  CASE WHEN a.r_voiv < 0.01 THEN NULL                       -- DQ: brak województwa
+       WHEN a.r_voiv < 0.05 THEN upper(cp.voivodeship)      -- DQ: MAZOWIECKIE
+       WHEN a.r_voiv < 0.09 THEN initcap(cp.voivodeship)    -- DQ: Mazowieckie
+       WHEN a.r_voiv < 0.11 THEN 'woj. ' || cp.voivodeship  -- DQ: woj. mazowieckie
+       WHEN a.r_voiv < 0.13 THEN cp.voivodeship || ' '      -- DQ: spacja na końcu
        ELSE cp.voivodeship END,
-  CASE WHEN a.r_country < 0.03 THEN 'PL'                    -- BRUD: różne zapisy kraju
+  CASE WHEN a.r_country < 0.03 THEN 'PL'                    -- DQ: różne zapisy kraju
        WHEN a.r_country < 0.05 THEN 'Poland'
        ELSE 'Polska' END
 FROM a
@@ -322,25 +323,25 @@ ca AS (
 SELECT
   o.order_id,
   o.customer_id,
-  CASE WHEN o.r_dirt < 0.005 THEN NULL                                 -- BRUD: brak adresu dostawy
+  CASE WHEN o.r_dirt < 0.005 THEN NULL                                 -- DQ: brak adresu dostawy
        WHEN o.r_addr < 0.70 THEN ca.addrs[1]                           -- najczęściej adres główny
        ELSE ca.addrs[1 + floor(o.r_addr2 * cardinality(ca.addrs))::int] END,
   o.order_date,
   CASE
     WHEN o.order_date >= timestamp '2025-12-28' THEN 'shipped'        -- ostatnie dni: jeszcze w drodze
     WHEN o.r_status < 0.86 THEN
-      CASE WHEN o.r_dirt > 0.98 THEN 'Delivered'                      -- BRUD: wielka litera
-           WHEN o.r_dirt > 0.97 THEN 'DELIVERED '                     -- BRUD: wielkie + spacja
+      CASE WHEN o.r_dirt > 0.98 THEN 'Delivered'                      -- DQ: wielka litera
+           WHEN o.r_dirt > 0.97 THEN 'DELIVERED '                     -- DQ: wielkie + spacja
            ELSE 'delivered' END
     WHEN o.r_status < 0.93 THEN 'cancelled'
     ELSE 'returned'
   END,
-  CASE WHEN o.r_dirt BETWEEN 0.50 AND 0.51 THEN NULL                   -- BRUD: brak metody płatności
+  CASE WHEN o.r_dirt BETWEEN 0.50 AND 0.51 THEN NULL                   -- DQ: brak metody płatności
        WHEN o.r_pay < 0.35 THEN 'blik'
        WHEN o.r_pay < 0.65 THEN 'karta'
        WHEN o.r_pay < 0.80 THEN 'przelew'
        WHEN o.r_pay < 0.92 THEN 'pobranie'
-       WHEN o.r_pay < 0.95 THEN 'BLIK'                                 -- BRUD: inna pisownia
+       WHEN o.r_pay < 0.95 THEN 'BLIK'                                 -- DQ: inna pisownia
        ELSE 'paypal' END,
   NULL                                   -- koszt dostawy uzupełnimy w kroku 7 (zależy od wartości koszyka)
 FROM o
@@ -376,13 +377,13 @@ SELECT
   row_number() OVER (ORDER BY it.order_id, it.k)::int AS order_item_id,
   it.order_id,
   it.product_id,
-  CASE WHEN it.r_dirt < 0.002 THEN 0                                    -- BRUD: ilość 0
-       WHEN it.r_dirt < 0.004 THEN -1                                   -- BRUD: ilość ujemna
+  CASE WHEN it.r_dirt < 0.002 THEN 0                                    -- DQ: ilość 0
+       WHEN it.r_dirt < 0.004 THEN -1                                   -- DQ: ilość ujemna
        WHEN it.r_qty  < 0.75 THEN 1
        WHEN it.r_qty  < 0.92 THEN 2
        WHEN it.r_qty  < 0.98 THEN 3
        ELSE 4 END,
-  CASE WHEN it.r_dirt > 0.998 THEN NULL                                 -- BRUD: brak ceny
+  CASE WHEN it.r_dirt > 0.998 THEN NULL                                 -- DQ: brak ceny
        WHEN extract(year FROM it.order_date) = 2025 THEN round(p.unit_price * 1.05, 2)
        ELSE p.unit_price END,
   CASE
@@ -397,11 +398,11 @@ FROM it
 JOIN source.products p ON p.product_id = it.product_id
 ORDER BY 1;
 
--- BRUD: kilka pozycji wskazuje na produkt, którego nie ma w katalogu
+-- DQ: kilka pozycji wskazuje na produkt, którego nie ma w katalogu
 UPDATE source.order_items SET product_id = 999
 WHERE order_item_id % 7919 = 0;
 
--- BRUD: kilka rabatów powyżej 100% (błąd systemu)
+-- DQ: kilka rabatów powyżej 100% (błąd systemu)
 UPDATE source.order_items SET discount_pct = 110
 WHERE order_item_id % 9973 = 0;
 
@@ -424,7 +425,7 @@ FROM (
 ) t
 WHERE t.order_id = o.order_id;
 
--- BRUD: ok. 1% zamówień bez kosztu dostawy
+-- DQ: ok. 1% zamówień bez kosztu dostawy
 UPDATE source.orders SET shipping_cost = NULL
 WHERE order_id % 97 = 0;
 
@@ -446,7 +447,7 @@ WHERE f.customer_id = c.customer_id
 
 
 -- =============================================
--- 9. BRUD: zdublowane pozycje zamówień (ok. 1%)
+-- 9. DQ: zdublowane pozycje zamówień (ok. 1%)
 -- Ten sam wiersz wstawiony drugi raz - typowy błąd przy eksporcie danych.
 -- Robimy to na końcu, żeby duplikaty nie wpłynęły na koszt dostawy.
 -- =============================================
@@ -481,7 +482,7 @@ JOIN source.order_items i ON i.order_id = o.order_id
 GROUP BY 1
 ORDER BY 1;
 
--- b) Statusy zamówień (widać brudne warianty 'Delivered', 'DELIVERED ')
+-- b) Statusy zamówień (widać niespójne warianty 'Delivered', 'DELIVERED ')
 SELECT status, count(*) FROM source.orders GROUP BY status ORDER BY 2 DESC;
 
 -- c) Klienci wg województwa (widać różne zapisy tego samego województwa)
