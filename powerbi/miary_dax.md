@@ -95,6 +95,43 @@ Udział klientów % =
 DIVIDE ( [Liczba klientów], CALCULATE ( [Liczba klientów], ALLSELECTED ( dim_customer ) ) )
 ```
 
+## Jakość danych (strona Data Quality, krok 10.5)
+
+Tabele `dq_latest` (= widok `quality.v_dq_latest`, ostatnie uruchomienie testów)
+i `dq_history` (= `quality.dq_results`, wszystkie uruchomienia). Nie mają relacji
+z gwiazdą, bo opisują dane, a nie sprzedaż.
+
+```dax
+Testy = COUNTROWS ( dq_latest )
+```
+
+```dax
+Testy PASS = CALCULATE ( [Testy], dq_latest[status] = "PASS" ) + 0
+```
+
+```dax
+Testy WARN = CALCULATE ( [Testy], dq_latest[status] = "WARN" ) + 0
+```
+
+```dax
+Testy FAIL = CALCULATE ( [Testy], dq_latest[status] = "FAIL" ) + 0
+```
+
+`+ 0` zamienia pustą wartość na zero: gdy nie ma żadnego FAIL, karta pokaże „0”,
+a nie „(Puste)”.
+
+```dax
+Testy PASS % = DIVIDE ( [Testy PASS], [Testy] )
+```
+
+```dax
+Data testów = MAX ( dq_latest[tested_at] )
+```
+
+```dax
+Testy (historia) = COUNTROWS ( dq_history )
+```
+
 ## Porównanie rok do roku
 
 Działa dzięki oznaczeniu `dim_date` jako tabeli dat. Dane mamy za 2024 i 2025,
