@@ -48,5 +48,8 @@ SET client_min_messages = warning;
 \ir 04_dw/04_dim_location.sql
 \ir 04_dw/05_fact_sales.sql
 
+\echo '=== Segmentacja klientów RFM ==='
+\ir 04_dw/07_customer_rfm.sql
+
 \echo '=== Kontrola dw (kolumna ok: same t) ==='
 \ir 04_dw/06_control.sql

@@ -72,6 +72,29 @@ CALCULATE (
 )
 ```
 
+## Klienci (strona Customer, krok 10.2)
+
+```dax
+Przychód na klienta = DIVIDE ( [Przychód], [Liczba klientów] )
+```
+
+```dax
+Zamówienia na klienta = DIVIDE ( [Liczba zamówień], [Liczba klientów] )
+```
+
+`ALLSELECTED` = „wszyscy klienci wybrani fragmentatorami”. Dzięki temu udział
+liczy się względem bieżącego wyboru (np. tylko kobiety), a nie całej bazy.
+
+```dax
+Udział w przychodzie % =
+DIVIDE ( [Przychód], CALCULATE ( [Przychód], ALLSELECTED ( dim_customer ) ) )
+```
+
+```dax
+Udział klientów % =
+DIVIDE ( [Liczba klientów], CALCULATE ( [Liczba klientów], ALLSELECTED ( dim_customer ) ) )
+```
+
 ## Porównanie rok do roku
 
 Działa dzięki oznaczeniu `dim_date` jako tabeli dat. Dane mamy za 2024 i 2025,
@@ -119,6 +142,7 @@ DIVIDE (
 
 | Miara | Format |
 |---|---|
-| Przychód, Koszt, Zysk, Rabaty, Średnia wartość zamówienia, Przychód rok wcześniej | Waluta (zł), 2 miejsca po przecinku |
-| Marża %, Przychód r/r %, Wskaźnik zwrotów %, Wskaźnik anulacji % | Procent, 1 miejsce |
+| Przychód, Koszt, Zysk, Rabaty, Średnia wartość zamówienia, Przychód rok wcześniej, Przychód na klienta | Waluta (zł), 2 miejsca po przecinku |
+| Marża %, Przychód r/r %, Wskaźnik zwrotów %, Wskaźnik anulacji %, Udział w przychodzie %, Udział klientów % | Procent, 1 miejsce |
 | Liczba zamówień, Sprzedane sztuki, Liczba klientów | Liczba całkowita, separator tysięcy |
+| Zamówienia na klienta | Liczba dziesiętna, 1 miejsce |
